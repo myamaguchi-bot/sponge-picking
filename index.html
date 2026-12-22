@@ -97,7 +97,7 @@ const DEMO_ITEMS = [
   { id: 'S0001', shelf: 'あ-①', kata: '', kishu: '', zai: 'B-4', color: '黒', thick: '2', spec: '120 x 120', note: 'C付き', stock: 37, reorder: null }
 ];
 const DEMO_ORDER = {
-  orderNo: '192592', lotNo: '710891/2', customer: 'オリオン精工(更埴)', dueDate: '12月18日', units: 6, itemCount: 8,
+  orderNo: '192592', lotNo: '710891/2', customer: 'オリオン精工(更埴)', completionDate: '12月18日', units: 6, itemCount: 8,
   rows: [
     { zuban: '72033769520', qtyPerUnit: 5, kata: '', shelf: 'あ-⑥', color: '黒', thick: '2', spec: '80x120', material: 'PEライト B-4', qtyTotal: 30 },
     { zuban: '72035226600', qtyPerUnit: 2, kata: '', shelf: 'い-5', color: '黒', thick: '2', spec: '100x200', material: 'PEライト B-4', qtyTotal: 12 },
@@ -112,8 +112,15 @@ const DEMO_ORDER = {
 const demo = {
   load() { return JSON.parse(localStorage.getItem('demoItems2') || 'null') || DEMO_ITEMS; },
   save(items) { localStorage.setItem('demoItems2', JSON.stringify(items)); },
-  apiInit() { return { items: this.load(), workers: ['担当者A', '担当者B', '担当者C'] }; },
+  workers() { return JSON.parse(localStorage.getItem('demoWorkers') || 'null') || ['担当者A', '担当者B', '担当者C']; },
+  apiInit() { return { items: this.load(), workers: this.workers() }; },
   apiReadOrder() { return JSON.parse(JSON.stringify(DEMO_ORDER)); },
+  apiAddWorker(p) {
+    const w = this.workers();
+    if (w.indexOf(p.name) < 0) w.push(p.name);
+    localStorage.setItem('demoWorkers', JSON.stringify(w));
+    return { workers: w };
+  },
   apiComplete(p) {
     const items = this.load(), alerts = [];
     p.lines.forEach(l => {
@@ -236,7 +243,33 @@ function renderWorker() {
   stopCamera(); setHeader(); setBottom('');
   app.innerHTML = `<h2>担当者を選んでください</h2>
     <select id="wsel" class="big">${S.workers.map(w => `<option ${w === S.worker ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>
-    <button class="btn primary" onclick="pickWorker()">決定</button>`;
+    <button class="btn primary" onclick="pickWorker()" ${S.workers.length ? '' : 'disabled'}>決定</button>
+    <div style="height:24px"></div>
+    <button class="btn sub" onclick="renderAddWorker()">＋ 名前を登録する</button>
+    <p class="meta">一覧に自分の名前が無い時は、ここから登録してください。</p>`;
+}
+function renderAddWorker() {
+  setBottom('');
+  app.innerHTML = `<h2>名前を登録</h2>
+    <input id="wname" class="big" style="font-size:22px" maxlength="20" placeholder="例：山田" autocomplete="off">
+    <div id="werr"></div>
+    <button class="btn primary" onclick="addWorker()">登録</button>
+    <button class="btn sub" onclick="renderWorker()">戻る</button>`;
+  const w = document.getElementById('wname');
+  w.focus();
+  w.addEventListener('keydown', e => { if (e.key === 'Enter') addWorker(); });
+}
+async function addWorker() {
+  const name = document.getElementById('wname').value.trim();
+  const werr = document.getElementById('werr');
+  if (!name) { werr.innerHTML = '<div class="msg err">名前を入力してください</div>'; return; }
+  try {
+    const r = await call('apiAddWorker', { name });
+    S.workers = r.workers;
+    S.worker = name; localStorage.setItem('worker', name);
+    renderHome();
+    app.insertAdjacentHTML('afterbegin', `<div class="msg info">「${esc(name)}」で始めます</div>`);
+  } catch (e) { werr.innerHTML = `<div class="msg err">${esc(e)}</div>`; }
 }
 function pickWorker() { S.worker = document.getElementById('wsel').value; localStorage.setItem('worker', S.worker); renderHome(); }
 function changeWorker() {
@@ -311,7 +344,7 @@ function renderOrderReview() {
     <div class="card orderhead">
       <span>指示書NO</span><b>${esc(o.orderNo)}</b>
       ${o.customer ? `<span>得意先</span><span>${esc(o.customer)}</span>` : ''}
-      ${o.dueDate ? `<span>納期</span><span>${esc(o.dueDate)}</span>` : ''}
+      ${o.completionDate ? `<span>完成日</span><span>${esc(o.completionDate)}</span>` : ''}
       ${o.units ? `<span>台数</span><span>${esc(o.units)}</span>` : ''}
       ${o.lotNo ? `<span>Lot No</span><span>${esc(o.lotNo)}</span>` : ''}
     </div>
