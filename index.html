@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>ピッキング</title>
+<!-- ホーム画面アプリ用（GitHub Pages等に置いた時に有効） -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f6feb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ピッキング">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; background: #f3f5f7; color: #1d2329; -webkit-tap-highlight-color: transparent; }
+  header { background: #1f6feb; color: #fff; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; position: sticky; top: 0; z-index: 5; }
+  header button { background: rgba(255,255,255,.2); color: #fff; border: 0; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  main { padding: 16px; max-width: 520px; margin: 0 auto; padding-bottom: 120px; }
+  h2 { font-size: 20px; margin: 8px 0 14px; }
+  .btn { display: block; width: 100%; border: 0; border-radius: 12px; padding: 18px; font-size: 20px; font-weight: 700; margin: 10px 0; text-align: center; cursor: pointer; }
+  .primary { background: #1f6feb; color: #fff; }
+  .ok { background: #1a7f37; color: #fff; }
+  .sub { background: #fff; color: #1d2329; border: 1px solid #cfd6dd; font-weight: 600; }
+  .danger { background: #fff; color: #cf222e; border: 1px solid #cf222e; font-weight: 600; }
+  .btn:disabled { opacity: .4; }
+  input.big, select.big { width: 100%; font-size: 28px; padding: 14px; border: 2px solid #cfd6dd; border-radius: 12px; text-align: center; background: #fff; }
+  select.big { font-size: 20px; text-align: left; }
+  input.big:focus { border-color: #1f6feb; outline: none; }
+  .card { background: #fff; border-radius: 12px; padding: 12px 14px; margin: 8px 0; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .fields { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: baseline; margin: 0; }
+  .fields dt { color: #57606a; font-size: 13px; }
+  .fields dd { margin: 0; font-size: 22px; font-weight: 700; }
+  .meta { color: #57606a; font-size: 13px; margin-top: 6px; }
+  .msg { padding: 12px 14px; border-radius: 10px; margin: 10px 0; font-weight: 600; }
+  .msg.err { background: #ffebe9; color: #cf222e; }
+  .msg.info { background: #ddf4ff; color: #0969da; }
+  .msg.warn { background: #fff8c5; color: #7d4e00; }
+  #reader { width: 100%; border-radius: 12px; overflow: hidden; background: #000; min-height: 240px; }
+  .bottombar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid #d8dee4; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; z-index: 5; }
+  .bottombar .count { flex: 1; font-size: 16px; }
+  .bottombar .count b { font-size: 24px; }
+  .bottombar .btn { width: auto; margin: 0; padding: 14px 22px; font-size: 18px; }
+  .linkbtn { background: none; border: 0; color: #0969da; font-size: 15px; text-decoration: underline; padding: 8px 0; cursor: pointer; }
+  .line { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .line .qty { font-size: 24px; font-weight: 800; white-space: nowrap; text-align: right; }
+  .line .desc { font-size: 17px; font-weight: 700; line-height: 1.4; }
+  .mark { font-size: 26px; font-weight: 800; width: 34px; text-align: center; flex: 0 0 auto; }
+  .mark.o { color: #1a7f37; } .mark.x { color: #cf222e; } .mark.d { color: #9a6700; } .mark.n { color: #afb8c1; }
+  .row-done { opacity: .5; }
+  .bigcount { text-align: center; background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+  .bigcount .num { font-size: 56px; font-weight: 800; color: #1f6feb; line-height: 1.1; }
+  .judge { text-align: center; font-size: 96px; font-weight: 800; line-height: 1; margin: 6px 0; }
+  .judge.o { color: #1a7f37; } .judge.x { color: #cf222e; }
+  .done { text-align: center; font-size: 80px; color: #1a7f37; margin: 20px 0 0; }
+  .demo { background: #fff8c5; color: #7d4e00; text-align: center; font-size: 12px; padding: 4px; }
+  .hidden { display: none !important; }
+  .spinner { width: 48px; height: 48px; border: 5px solid #d0d7de; border-top-color: #1f6feb; border-radius: 50%; margin: 40px auto 16px; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .orderhead { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 14px; }
+  .orderhead b { font-size: 16px; }
+</style>
+</head>
+<body>
+<div id="demoBar" class="demo hidden">デモモード（データはこの端末にだけ保存されます）</div>
+<header>
+  <span id="hdTitle">ピッキング</span>
+  <span><span id="hdWorker"></span> <button id="hdChange" class="hidden" onclick="changeWorker()">担当変更</button></span>
+</header>
+<main id="app"><p>読み込み中…</p></main>
+<div id="bottom" class="bottombar hidden"></div>
+<input id="orderPhoto" type="file" accept="image/*" capture="environment" class="hidden" onchange="onOrderPhoto(this)">
+
+<script>
+/* ===== 設定 =====
+ * GitHub Pages など Apps Script 以外に置く場合だけ、API_URL に Apps Script のウェブアプリURLを入れる。
+ * APP_KEY は Apps Script のスクリプトプロパティ APP_KEY と同じ文字列にする（未設定なら空のまま）。
+ */
+const API_URL = 'https://script.google.com/macros/s/AKfycbwO_2uZuUy-1y2ZdqqGYEcYKF_KF1JJmOk8lGCo2_yst7pKQOt2j1yAQhTd6ufXCD-avg/exec';
+const APP_KEY = '';
+
+/* ===== サーバー呼び出し（Apps Script上 / 外部API / デモ） ===== */
+const GAS = typeof google !== 'undefined' && google.script && google.script.run;
+const REAL = !!(GAS || API_URL);
+
+const DEMO_ITEMS = [
+  { id: 'T0001', shelf: 'あ-⑥', kata: '', kishu: '', zai: 'B-4', color: '黒', thick: '2', spec: '80 x 120', note: '', stock: 40, reorder: 20 },
+  { id: 'T0002', shelf: 'い-5', kata: '', kishu: '', zai: 'B-4', color: '黒', thick: '2', spec: '100 x 200', note: '', stock: 50, reorder: null },
+  { id: 'T0003', shelf: 'か-③', kata: '1400', kishu: '', zai: 'B-4', color: '', thick: '10', spec: '43.7 x 138', note: '', stock: 30, reorder: null },
+  { id: 'T0004', shelf: 'か-③', kata: '1401', kishu: '', zai: 'B-4', color: '', thick: '10', spec: '94.4 x 69', note: '', stock: 30, reorder: null },
+  { id: 'T0005', shelf: 'か-③', kata: '1402', kishu: '', zai: 'B-4', color: '', thick: '10', spec: '69 x 138', note: '', stock: 30, reorder: null },
+  { id: 'T0006', shelf: 'か-③', kata: '138φ', kishu: '', zai: 'B-4', color: '', thick: '5', spec: '138φ', note: '', stock: 30, reorder: null },
+  { id: 'T0007', shelf: 'け-④', kata: '1399', kishu: '', zai: 'B-4', color: '', thick: '10', spec: '296 x 450', note: '', stock: 30, reorder: null },
+  { id: 'T0008', shelf: 'け-④-Ⅱ', kata: '', kishu: '', zai: 'エプトシーラ', color: '', thick: '10', spec: '10 x 315', note: '', stock: 60, reorder: 50 },
+  { id: 'S0001', shelf: 'あ-①', kata: '', kishu: '', zai: 'B-4', color: '黒', thick: '2', spec: '120 x 120', note: 'C付き', stock: 37, reorder: null }
+];
+const DEMO_ORDER = {
+  orderNo: '192592', lotNo: '710891/2', customer: 'オリオン精工(更埴)', dueDate: '12月18日', units: 6, itemCount: 8,
+  rows: [
+    { zuban: '72033769520', qtyPerUnit: 5, kata: '', shelf: 'あ-⑥', color: '黒', thick: '2', spec: '80x120', material: 'PEライト B-4', qtyTotal: 30 },
+    { zuban: '72035226600', qtyPerUnit: 2, kata: '', shelf: 'い-5', color: '黒', thick: '2', spec: '100x200', material: 'PEライト B-4', qtyTotal: 12 },
+    { zuban: '04090995010', qtyPerUnit: 1, kata: '1400', shelf: 'か-③', color: '', thick: '10', spec: '43.7x138', material: 'PEライト B-4', qtyTotal: 6 },
+    { zuban: '04090996010', qtyPerUnit: 1, kata: '1401', shelf: 'か-③', color: '', thick: '10', spec: '94.4x69', material: 'PEライト B-4', qtyTotal: 6 },
+    { zuban: '04090997010', qtyPerUnit: 1, kata: '1402', shelf: 'か-③', color: '', thick: '10', spec: '69x138', material: 'PEライト B-4', qtyTotal: 6 },
+    { zuban: '72033971160', qtyPerUnit: 1, kata: '138φ', shelf: 'か-③', color: '', thick: '5', spec: '138φ', material: 'PEライト B-4', qtyTotal: 6 },
+    { zuban: '04090994010', qtyPerUnit: 1, kata: '1399', shelf: 'け-④', color: '', thick: '10', spec: '296x450', material: 'PEライト B-4', qtyTotal: 6 },
+    { zuban: '73109353400', qtyPerUnit: 3, kata: '', shelf: 'け-④-Ⅱ', color: '', thick: '10', spec: '10x315', material: 'エプトシーラー', qtyTotal: 18 }
+  ]
+};
+const demo = {
+  load() { return JSON.parse(localStorage.getItem('demoItems2') || 'null') || DEMO_ITEMS; },
+  save(items) { localStorage.setItem('demoItems2', JSON.stringify(items)); },
+  apiInit() { return { items: this.load(), workers: ['担当者A', '担当者B', '担当者C'] }; },
+  apiReadOrder() { return JSON.parse(JSON.stringify(DEMO_ORDER)); },
+  apiComplete(p) {
+    const items = this.load(), alerts = [];
+    p.lines.forEach(l => {
+      const it = items.find(x => x.id === l.id);
+      it.stock -= l.qty;
+      if (it.reorder !== null && it.stock <= it.reorder) alerts.push(Object.assign({}, it));
+    });
+    this.save(items);
+    return { count: p.lines.length, alerts };
+  },
+  apiReceive(p) {
+    const items = this.load(), it = items.find(x => x.id === p.id);
+    it.stock += Number(p.qty); this.save(items); return { stock: it.stock };
+  }
+};
+function call(fn, arg) {
+  if (GAS) return new Promise((resolve, reject) =>
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(e => reject(e && e.message ? e.message : String(e)))[fn](arg));
+  if (API_URL) return fetch(API_URL, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn, arg, key: APP_KEY })
+    }).then(r => r.json()).then(j => { if (!j.ok) throw j.error; return j.data; });
+  return new Promise((resolve, reject) => setTimeout(() => {
+    try { resolve(demo[fn](arg)); } catch (e) { reject(String(e)); }
+  }, fn === 'apiReadOrder' ? 1200 : 150));
+}
+
+/* ===== 状態 ===== */
+const S = {
+  items: {}, workers: [],
+  worker: localStorage.getItem('worker') || '',
+  mode: 'pick',      // pick（ピッキング） / receive（入荷）
+  order: null,       // 読み取った指示書（無ければ指示書NOだけの手入力モード）
+  orderNo: '',
+  lines: [],         // [{ id, qty, row }]  row = 指示書の行番号（手入力モードは null）
+  current: null,     // { item, row }
+  error: ''
+};
+let scanner = null;
+const app = document.getElementById('app');
+const bottom = document.getElementById('bottom');
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function vibrate(ms) { if (navigator.vibrate) navigator.vibrate(ms); }
+
+/* ===== 指示書の行とケースの照合 ===== */
+function norm(s) {
+  return String(s == null ? '' : s).normalize('NFKC').toLowerCase()
+    .replace(/\s+/g, '').replace(/[×*]/g, 'x').replace(/[ф∅ø]/g, 'φ').replace(/[－−–—]/g, '-');
+}
+function normThick(s) { return norm(s).replace(/t$/, ''); }
+function specEq(a, b) { a = norm(a); b = norm(b); return !!a && !!b && (a === b || a.startsWith(b) || b.startsWith(a)); }
+function rowMatches(item, r) {
+  if (item.kata && r.kata) return norm(item.kata) === norm(r.kata);
+  return normThick(item.thick) === normThick(r.thick) && specEq(item.spec, r.spec);
+}
+function findRow(item) {
+  const cands = S.order.rows.map((r, i) => i).filter(i => rowMatches(item, S.order.rows[i]));
+  if (!cands.length) return -1;
+  const score = i => (lineOfRow(i) ? 0 : 2) + (norm(S.order.rows[i].shelf) === norm(item.shelf) ? 1 : 0);
+  return cands.sort((a, b) => score(b) - score(a))[0];
+}
+function lineOfRow(i) { return S.lines.find(l => l.row === i); }
+
+/* ===== 表示 ===== */
+function thickTxt(t) { return t ? (/t$/i.test(String(t)) ? t : t + 't') : ''; }
+function fieldsHtml(o) {
+  const f = [['材料棚番', o.shelf], ['型番', o.kata], ['色', o.color], ['厚', thickTxt(o.thick)], ['規格', o.spec]]
+    .filter(x => x[1] && String(x[1]).trim() !== '');
+  return '<dl class="fields">' + f.map(x => `<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('') + '</dl>';
+}
+function shortDesc(o) { return [o.shelf, o.kata, o.color, thickTxt(o.thick), o.spec].filter(Boolean).map(esc).join('　'); }
+function metaLine(it) { return `<div class="meta">${esc(it.id)}${it.zai ? '・' + esc(it.zai) : ''}</div>`; }
+
+function setHeader() {
+  document.getElementById('hdWorker').textContent = S.worker ? '担当：' + S.worker : '';
+  document.getElementById('hdChange').classList.toggle('hidden', !S.worker);
+  document.getElementById('hdTitle').textContent = S.mode === 'receive' ? '入荷登録' : (S.orderNo ? '指示書 ' + S.orderNo : 'ピッキング');
+}
+function setBottom(html) { bottom.innerHTML = html || ''; bottom.classList.toggle('hidden', !html); }
+
+/* ===== カメラ（QR） ===== */
+async function startCamera() {
+  stopCamera();
+  let mine = null;
+  try {
+    mine = scanner = new Html5Qrcode('reader');
+    await mine.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 220 } },
+      t => { if (scanner === mine) onScan(t); }, () => {});
+    // 起動中に別の画面へ移っていたら、カメラを止める
+    if (scanner !== mine) safeStop(mine);
+  } catch (e) {
+    if (scanner !== mine) return;   // 既に別の画面へ移っている
+    scanner = null;
+    const r = document.getElementById('reader');
+    if (r) r.outerHTML = '<div class="msg warn">カメラを起動できませんでした。「写真でQRを読む」を使ってください。</div>';
+    const pb = document.getElementById('photoBox'); if (pb) pb.classList.remove('hidden');
+  }
+}
+function safeStop(s) {
+  try { Promise.resolve(s.stop()).then(() => s.clear()).catch(() => {}); } catch (e) { /* 起動前・停止済み */ }
+}
+function stopCamera() {
+  if (scanner) { const s = scanner; scanner = null; safeStop(s); }
+}
+async function scanPhoto(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  try { onScan(await new Html5Qrcode('photoTmp').scanFile(file, false)); }
+  catch (e) { S.error = 'QRコードが読み取れませんでした。もう一度撮影してください。'; renderScan(); }
+  input.value = '';
+}
+function manualEntry() {
+  const v = prompt('管理番号を入力（例：S0001）');
+  if (v) onScan(v.trim().toUpperCase());
+}
+
+/* ===== 担当者 ===== */
+function renderWorker() {
+  stopCamera(); setHeader(); setBottom('');
+  app.innerHTML = `<h2>担当者を選んでください</h2>
+    <select id="wsel" class="big">${S.workers.map(w => `<option ${w === S.worker ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>
+    <button class="btn primary" onclick="pickWorker()">決定</button>`;
+}
+function pickWorker() { S.worker = document.getElementById('wsel').value; localStorage.setItem('worker', S.worker); renderHome(); }
+function changeWorker() {
+  if (S.lines.length && !confirm('読み込み中の内容は消えます。担当者を変更しますか？')) return;
+  S.lines = []; renderWorker();
+}
+
+/* ===== ホーム ===== */
+function renderHome() {
+  stopCamera(); S.mode = 'pick'; S.order = null; S.orderNo = ''; S.lines = []; S.error = '';
+  setHeader(); setBottom('');
+  app.innerHTML = `
+    <h2>指示書を撮影して始める</h2>
+    <button class="btn primary" onclick="document.getElementById('orderPhoto').click()">📷 指示書を撮影</button>
+    <p class="meta">指示書全体が入るように撮影してください。横向きのままで大丈夫です。</p>
+    <div style="height:24px"></div>
+    <button class="linkbtn" onclick="renderManualStart()">撮影せずに指示書NOだけ入力して始める</button>
+    <div style="height:24px"></div>
+    <button class="btn sub" onclick="startReceive()">入荷を登録する</button>`;
+}
+function renderManualStart() {
+  app.innerHTML = `<h2>指示書NOを入力</h2>
+    <input id="ono" class="big" inputmode="numeric" placeholder="例：192592" autocomplete="off">
+    <button class="btn primary" onclick="startManual()">ピッキング開始</button>
+    <button class="btn sub" onclick="renderHome()">戻る</button>`;
+  document.getElementById('ono').addEventListener('keydown', e => { if (e.key === 'Enter') startManual(); });
+}
+function startManual() {
+  const v = document.getElementById('ono').value.trim();
+  if (!v) { alert('指示書NOを入力してください'); return; }
+  S.order = null; S.orderNo = v; S.lines = []; renderScan();
+}
+function startReceive() { S.mode = 'receive'; S.order = null; S.lines = []; renderScan(); }
+
+/* ===== 指示書の撮影 → AI読み取り ===== */
+function fileToJpeg(file, max) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      resolve(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+    };
+    img.onerror = () => reject('画像を開けませんでした');
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function onOrderPhoto(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  stopCamera(); setBottom('');
+  app.innerHTML = '<div class="spinner"></div><p style="text-align:center;font-weight:600">指示書を読み取っています…<br><span class="meta">10秒ほどかかります</span></p>';
+  try {
+    const image = REAL ? await fileToJpeg(file, 2000) : '';
+    const order = await call('apiReadOrder', { image, mime: 'image/jpeg', worker: S.worker });
+    if (!order.rows || !order.rows.length) throw '明細が読み取れませんでした';
+    S.order = order; S.orderNo = order.orderNo || ''; S.lines = [];
+    renderOrderReview();
+  } catch (e) {
+    renderHome();
+    app.insertAdjacentHTML('afterbegin', `<div class="msg err">${esc(e)}<br>明るい場所で、指示書全体が写るように撮り直してください。</div>`);
+  }
+}
+function renderOrderReview() {
+  const o = S.order; setHeader();
+  const countOk = !o.itemCount || o.itemCount === o.rows.length;
+  app.innerHTML = `
+    <div class="card orderhead">
+      <span>指示書NO</span><b>${esc(o.orderNo)}</b>
+      ${o.customer ? `<span>得意先</span><span>${esc(o.customer)}</span>` : ''}
+      ${o.dueDate ? `<span>納期</span><span>${esc(o.dueDate)}</span>` : ''}
+      ${o.units ? `<span>台数</span><span>${esc(o.units)}</span>` : ''}
+      ${o.lotNo ? `<span>Lot No</span><span>${esc(o.lotNo)}</span>` : ''}
+    </div>
+    ${countOk ? '' : `<div class="msg warn">読み取った品目数（${o.rows.length}）が指示書のアイテム数合計（${o.itemCount}）と違います。撮り直してください。</div>`}
+    <h2>ピックする品目（${o.rows.length}品目）</h2>
+    ${o.rows.map(r => `<div class="card line"><div class="desc">${shortDesc(r)}</div><div class="qty">${esc(r.qtyTotal)}<span style="font-size:14px">個</span></div></div>`).join('')}
+    <p class="meta">指示書と見比べて、違っていれば撮り直してください。</p>
+    <button class="btn sub" onclick="document.getElementById('orderPhoto').click()">撮り直す</button>`;
+  setBottom(`<div class="count">${o.rows.length} 品目</div><button class="btn primary" onclick="renderScan()">ピッキング開始</button>`);
+}
+
+/* ===== QR読み取り画面 ===== */
+function progressHtml() {
+  if (!S.order) return '';
+  return '<h2 style="margin-top:16px">ピックする品目</h2>' + S.order.rows.map((r, i) => {
+    const l = lineOfRow(i);
+    return `<div class="card line ${l ? 'row-done' : ''}">
+      <span class="mark ${l ? 'o' : 'n'}">${l ? '✓' : '・'}</span>
+      <div class="desc" style="flex:1">${shortDesc(r)}</div>
+      <div class="qty">${esc(r.qtyTotal)}<span style="font-size:14px">個</span></div></div>`;
+  }).join('');
+}
+function renderScan() {
+  setHeader();
+  const n = S.lines.length;
+  app.innerHTML = `
+    ${S.error ? `<div class="msg err">${S.error}</div>` : ''}
+    <p style="margin:4px 0 10px;font-weight:600">${S.mode === 'receive' ? '入荷した品物のQRをかざしてください' : 'ケースのQRをかざしてください'}</p>
+    <div id="reader"></div>
+    <div id="photoBox" class="hidden">
+      <label class="btn sub">写真でQRを読む
+        <input type="file" accept="image/*" capture="environment" class="hidden" onchange="scanPhoto(this)">
+      </label>
+    </div>
+    <div id="photoTmp" class="hidden"></div>
+    <button class="linkbtn" onclick="manualEntry()">QRが読めない時：管理番号を入力</button>
+    ${S.mode === 'receive' ? '<button class="btn sub" onclick="renderHome()">入荷登録を終わる</button>' : progressHtml()}`;
+  if (S.mode === 'pick') {
+    const total = S.order ? `<b>${n}</b> / ${S.order.rows.length} 品目` : `登録済み <b>${n}</b> 品目`;
+    setBottom(`<div class="count">${total}</div><button class="btn primary" ${n ? '' : 'disabled'} onclick="renderConfirm()">確認へ</button>`);
+  } else setBottom('');
+  startCamera();
+}
+
+function onScan(text) {
+  const id = String(text).trim();
+  const it = S.items[id];
+  stopCamera();
+  if (!it) { vibrate([80, 60, 80]); S.error = `登録されていないQRです（${esc(id)}）`; renderScan(); return; }
+  S.error = '';
+  if (S.mode === 'pick' && S.order) {
+    const row = findRow(it);
+    if (row < 0) { vibrate([80, 60, 80]); renderNoMatch(it); return; }
+    S.current = { item: it, row };
+  } else {
+    S.current = { item: it, row: null };
+  }
+  vibrate(60);
+  renderQty();
+}
+
+/* 指示書に無い品物を読んだ時 */
+function renderNoMatch(it) {
+  setBottom('');
+  const open = S.order.rows.map((r, i) => i).filter(i => !lineOfRow(i));
+  app.innerHTML = `
+    <div class="msg err">この指示書に無い品物です。ケースを確認してください。</div>
+    <div class="card">${fieldsHtml(it)}${metaLine(it)}</div>
+    <button class="btn primary" onclick="S.current=null;renderScan()">読み直す</button>
+    <details style="margin-top:20px"><summary class="meta">指示書の読み取りが間違っている時は、行を選んで登録</summary>
+      ${open.map(i => `<div class="card line" onclick="S.current={item:S.items['${esc(it.id)}'],row:${i}};renderQty()">
+        <div class="desc">${shortDesc(S.order.rows[i])}</div><div class="qty">${esc(S.order.rows[i].qtyTotal)}個</div></div>`).join('')}
+    </details>`;
+}
+
+/* 個数入力 */
+function renderQty() {
+  const { item: it, row } = S.current;
+  const r = row !== null ? S.order.rows[row] : null;
+  const exist = r ? lineOfRow(row) : S.lines.find(l => l.id === it.id);
+  setBottom('');
+  app.innerHTML = `
+    <div class="card">${fieldsHtml(it)}${metaLine(it)}</div>
+    ${r ? `<div class="msg info">指示書の数量：<span style="font-size:24px">${esc(r.qtyTotal)}</span> 個</div>` : ''}
+    ${exist ? `<div class="msg warn">登録済みです（${exist.qty}個）。登録すると個数を上書きします。</div>` : ''}
+    <h2>${S.mode === 'receive' ? '入荷した個数' : 'ピックした個数'}</h2>
+    <input id="qty" class="big" type="number" inputmode="numeric" min="1" value="${exist ? exist.qty : ''}" autocomplete="off">
+    <div id="qerr"></div>
+    <button class="btn primary" onclick="submitQty(false)">登録</button>
+    <button class="btn sub" onclick="S.current=null;renderScan()">やめる</button>`;
+  const q = document.getElementById('qty');
+  q.focus();
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') submitQty(false); });
+}
+async function submitQty(force) {
+  const qty = parseInt(document.getElementById('qty').value, 10);
+  const qerr = document.getElementById('qerr');
+  if (!(qty > 0)) { qerr.innerHTML = '<div class="msg err">個数を入力してください</div>'; return; }
+  const { item: it, row } = S.current;
+
+  if (S.mode === 'receive') {
+    try {
+      const res = await call('apiReceive', { worker: S.worker, id: it.id, qty });
+      it.stock = res.stock; S.current = null;
+      renderScan();
+      app.insertAdjacentHTML('afterbegin', `<div class="msg info">入荷を登録しました：${shortDesc(it)} ＋${qty}個（在庫 ${res.stock}）</div>`);
+    } catch (e) { qerr.innerHTML = `<div class="msg err">${esc(e)}</div>`; }
+    return;
+  }
+
+  if (row !== null && !force && qty !== Number(S.order.rows[row].qtyTotal)) {
+    vibrate([80, 60, 80]);
+    qerr.innerHTML = `<div class="msg err">指示書の数量（${esc(S.order.rows[row].qtyTotal)}個）と違います。数え直してください。</div>
+      <button class="linkbtn" onclick="submitQty(true)">この数（${qty}個）で登録する</button>`;
+    return;
+  }
+  const exist = row !== null ? lineOfRow(row) : S.lines.find(l => l.id === it.id);
+  if (exist) { exist.qty = qty; exist.id = it.id; } else S.lines.push({ id: it.id, qty, row });
+  S.current = null; S.error = '';
+  renderScan();
+}
+
+/* ===== 確認ページ ===== */
+function judgeRows() {
+  return S.order.rows.map((r, i) => {
+    const l = lineOfRow(i);
+    const st = !l ? 'x' : (l.qty === Number(r.qtyTotal) ? 'o' : 'd');
+    return { r, i, l, st };
+  });
+}
+function renderConfirm() {
+  stopCamera(); setHeader();
+  if (!S.order) return renderConfirmManual();
+  const js = judgeRows();
+  const allOk = js.every(j => j.st === 'o');
+  const ng = js.filter(j => j.st !== 'o').length;
+  app.innerHTML = `
+    <div class="bigcount">
+      <div class="judge ${allOk ? 'o' : 'x'}">${allOk ? '○' : '×'}</div>
+      <div style="font-weight:700">${allOk ? '指示書どおり揃っています' : `${ng} 品目が指示書と合っていません`}</div>
+    </div>
+    ${js.map(j => { const it = j.l && S.items[j.l.id]; return `
+      <div class="card line" ${j.l ? `onclick="editLine(${S.lines.indexOf(j.l)})"` : ''}>
+        <span class="mark ${j.st}">${{ o: '○', d: '△', x: '×' }[j.st]}</span>
+        <div style="flex:1"><div class="desc">${shortDesc(j.r)}</div>${it ? metaLine(it) : '<div class="meta" style="color:#cf222e">未ピック</div>'}</div>
+        <div class="qty">${j.l ? j.l.qty : '-'}<span style="font-size:14px"> / ${esc(j.r.qtyTotal)}</span></div>
+      </div>`; }).join('')}
+    <p class="meta">○ 揃っている　△ 個数が違う　× 未ピック。行をタップすると個数の修正・削除ができます。</p>
+    <button class="btn sub" onclick="renderScan()">スキャンに戻る</button>`;
+  setBottom(allOk
+    ? `<div class="count">${js.length} 品目</div><button class="btn ok" onclick="complete()">完了</button>`
+    : `<div class="count" style="color:#cf222e">× ${ng} 品目</div><button class="btn danger" onclick="complete(true)">このまま完了</button>`);
+}
+function renderConfirmManual() {
+  app.innerHTML = `
+    <div class="bigcount"><div>アイテム数</div><div class="num">${S.lines.length}</div><div class="meta">指示書の「アイテム数合計」と同じか確認してください</div></div>
+    ${S.lines.map((l, i) => { const it = S.items[l.id]; return `
+      <div class="card line" onclick="editLine(${i})">
+        <div><div class="desc">${shortDesc(it)}</div>${metaLine(it)}</div>
+        <div class="qty">${l.qty}<span style="font-size:14px">個</span></div>
+      </div>`; }).join('')}
+    <p class="meta">行をタップすると、個数の修正・削除ができます。</p>
+    <button class="btn sub" onclick="renderScan()">スキャンに戻る</button>`;
+  setBottom(`<div class="count">指示書 ${esc(S.orderNo)}</div><button class="btn ok" onclick="complete()">完了</button>`);
+}
+function editLine(i) {
+  const l = S.lines[i], it = S.items[l.id];
+  setBottom('');
+  app.innerHTML = `
+    <div class="card">${fieldsHtml(it)}${metaLine(it)}</div>
+    ${l.row !== null && S.order ? `<div class="msg info">指示書の数量：${esc(S.order.rows[l.row].qtyTotal)} 個</div>` : ''}
+    <h2>個数を修正</h2>
+    <input id="eq" class="big" type="number" inputmode="numeric" min="1" value="${l.qty}">
+    <button class="btn primary" onclick="saveLine(${i})">修正する</button>
+    <button class="btn danger" onclick="deleteLine(${i})">この品目を削除</button>
+    <button class="btn sub" onclick="renderConfirm()">戻る</button>`;
+}
+function saveLine(i) {
+  const q = parseInt(document.getElementById('eq').value, 10);
+  if (!(q > 0)) { alert('個数を入力してください'); return; }
+  S.lines[i].qty = q; renderConfirm();
+}
+function deleteLine(i) {
+  if (!confirm('この品目を削除しますか？')) return;
+  S.lines.splice(i, 1);
+  S.lines.length ? renderConfirm() : renderScan();
+}
+
+async function complete(force) {
+  const msg = force ? '指示書と合っていない品目があります。このまま完了しますか？' : `${S.lines.length} 品目で完了します。よろしいですか？`;
+  if (!confirm(msg)) return;
+  if (!S.lines.length) { alert('ピックした品目がありません'); return; }
+  setBottom('<div class="count">送信中…</div>');
+  try {
+    const r = await call('apiComplete', { worker: S.worker, orderNo: S.orderNo, lines: S.lines.map(l => ({ id: l.id, qty: l.qty })) });
+    const ono = S.orderNo;
+    S.lines = []; S.order = null; S.orderNo = '';
+    setHeader(); setBottom('');
+    app.innerHTML = `
+      <div class="done">✓</div>
+      <h2 style="text-align:center">指示書 ${esc(ono)} を完了しました</h2>
+      <p style="text-align:center" class="meta">${r.count} 品目を在庫から差し引きました</p>
+      ${r.alerts.length ? `<div class="msg warn">要発注（在庫が発注点以下になりました）</div>
+        ${r.alerts.map(a => `<div class="card line"><div><div class="desc">${shortDesc(a)}</div>${metaLine(a)}</div>
+          <div class="qty" style="font-size:18px">在庫 ${a.stock}<br><span class="meta">発注点 ${a.reorder}</span></div></div>`).join('')}` : ''}
+      <button class="btn primary" onclick="renderHome()">次の指示書へ</button>`;
+  } catch (e) {
+    renderConfirm();
+    app.insertAdjacentHTML('afterbegin', `<div class="msg err">登録できませんでした：${esc(e)}<br>通信状態を確認して、もう一度「完了」を押してください。</div>`);
+  }
+}
+
+/* ===== 起動 ===== */
+(async function init() {
+  if (!REAL) document.getElementById('demoBar').classList.remove('hidden');
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !GAS) navigator.serviceWorker.register('sw.js').catch(() => {});
+  try {
+    const d = await call('apiInit');
+    d.items.forEach(it => S.items[it.id] = it);
+    S.workers = d.workers;
+    if (!S.worker || S.workers.indexOf(S.worker) < 0) renderWorker(); else renderHome();
+  } catch (e) {
+    app.innerHTML = `<div class="msg err">データを読み込めませんでした：${esc(e)}</div>`;
+  }
+})();
+</script>
+</body>
+</html>
